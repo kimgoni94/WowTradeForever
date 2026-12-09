@@ -9,6 +9,30 @@ const HOUR = 3600_000;
 
 const $ = (sel) => document.querySelector(sel);
 
+// 선 아이콘 (Lucide 계열 모양, 24×24). 고정 문자열만 쓰므로 innerHTML이 안전합니다.
+const ICONS = {
+  hot: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  rising: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  spike: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  deals: '<path d="M12 2H2v10l9.29 9.29a2.41 2.41 0 0 0 3.42 0l6.58-6.58a2.41 2.41 0 0 0 0-3.42L12 2z"/><path d="M7 7h.01"/>',
+  falling: '<path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/>',
+  all: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  craft: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M16 14v4M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/>',
+  warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  scroll: '<path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+};
+
+function icon(name, cls = 'ico') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', cls);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = ICONS[name] ?? '';
+  return svg;
+}
+
 /** DOM 생성 도우미. 문자열 자식은 텍스트 노드로 들어가므로(API 데이터 포함) 안전합니다. */
 function h(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -153,49 +177,49 @@ const COLS = {
 
 const VIEWS = {
   hot: {
-    label: '🔥 인기 판매',
+    label: '인기 판매',
     desc: '최근 24시간 동안 거래액(추정)이 가장 큰 아이템입니다. 꾸준히 팔리는 물건이라 재료를 모아 팔거나 제작해서 팔기 좋은 후보입니다.',
     filter: (i) => i.sold24 > 0,
     sort: ['soldG24', -1],
     cols: ['item', 'mkt', 'chg24', 'sold24', 'soldG24', 'qty', 'spark'],
   },
   rising: {
-    label: '📈 꾸준한 상승',
+    label: '꾸준한 상승',
     desc: '시세가 하루 평균 1% 이상, 흔들림 없이 꾸준히 오르는 아이템입니다. 미리 재료를 확보해두거나 판매 시점을 늦추면 유리합니다.',
     filter: (i) => i.trend >= 0.01 && i.r2 >= 0.5,
     sort: ['_rise', -1],
     cols: ['item', 'mkt', 'trend', 'chg7', 'conf', 'soldDay', 'spark'],
   },
   spike: {
-    label: '⚡ 24시간 급등',
+    label: '24시간 급등',
     desc: '하루 사이 시세가 15% 이상 뛴 아이템입니다. 갑자기 수요가 몰린 경우가 많아, 가지고 있다면 지금 팔 타이밍일 수 있습니다.',
     filter: (i) => i.chg24 >= 0.15,
     sort: ['chg24', -1],
     cols: ['item', 'mkt', 'chg24', 'qchg24', 'sold24', 'qty', 'spark'],
   },
   deals: {
-    label: '💸 싸게 나온 매물',
+    label: '싸게 나온 매물',
     desc: '최저가가 최근 7일 기준가보다 20% 이상 싼 매물, 또는 상점 판매가보다 싼 매물입니다. 사서 기준가 근처로 다시 올리면 차익을 노릴 수 있습니다.',
     filter: (i) => (i.deal != null && i.deal <= -0.2) || vendorSnipe(i),
     sort: ['deal', 1],
     cols: ['item', 'min', 'ref', 'deal', 'profit', 'soldDay', 'spark'],
   },
   falling: {
-    label: '📉 하락 중',
+    label: '하락 중',
     desc: '시세가 꾸준히 내려가는 아이템입니다. 재고가 있다면 더 떨어지기 전에 정리하고, 재료로 쓴다면 조금 기다렸다 사는 편이 낫습니다.',
     filter: (i) => i.trend <= -0.01 && i.r2 >= 0.5,
     sort: ['trend', 1],
     cols: ['item', 'mkt', 'trend', 'chg7', 'conf', 'soldDay', 'spark'],
   },
   all: {
-    label: '📋 전체',
+    label: '전체',
     desc: '추적 중인 모든 아이템입니다. 열 제목을 눌러 정렬할 수 있습니다.',
     filter: () => true,
     sort: ['soldG24', -1],
     cols: ['item', 'min', 'mkt', 'chg24', 'chg7', 'trend', 'soldDay', 'qty', 'spark'],
   },
   craft: {
-    label: '🧮 제작 계산기',
+    label: '제작 계산기',
     desc: '재료를 경매장 시세로 사서 만들어 팔 때의 이익입니다 (판매 수수료 차감). 레시피는 직접 추가할 수 있습니다.',
   },
 };
@@ -251,7 +275,7 @@ function itemCell(i) {
   return h(
     'div',
     { class: 'item-cell' },
-    iconImg(i),
+    iconImg(i, `icon qb${i.q}`),
     h(
       'div',
       {},
@@ -290,17 +314,40 @@ function renderFreshness() {
 
 function renderBanner() {
   const msgs = [];
-  if (st.meta.sample) msgs.push('⚠️ 지금 보이는 것은 가상의 샘플 데이터입니다. 실제 와우 포에버 시세가 아닙니다.');
+  if (st.meta.sample) msgs.push(['warn', '지금 보이는 것은 가상의 샘플 데이터입니다. 실제 와우 포에버 시세가 아닙니다.']);
   const trackedH = (st.summary.snapshotAt - st.summary.trackingSince) / HOUR;
   if (trackedH < 72) {
-    msgs.push(
-      `📊 이 경매장은 데이터를 모은 지 ${Math.max(1, Math.round(trackedH))}시간째입니다. 판매량·7일 변화·추세는 데이터가 며칠 쌓일수록 정확해집니다.`
-    );
+    msgs.push([
+      'clock',
+      `이 경매장은 데이터를 모은 지 ${Math.max(1, Math.round(trackedH))}시간째입니다. 판매량·7일 변화·추세는 데이터가 며칠 쌓일수록 정확해집니다.`,
+    ]);
   }
-  if (st.summary.salesNote) msgs.push(`ℹ️ ${st.summary.salesNote}`);
+  if (st.summary.salesNote) msgs.push(['info', st.summary.salesNote]);
   const b = $('#banner');
   b.hidden = msgs.length === 0;
-  b.replaceChildren(...msgs.map((m) => h('div', {}, m)));
+  b.replaceChildren(...msgs.map(([kind, m]) => h('div', { class: `msg msg-${kind}` }, icon(kind), h('span', {}, m))));
+}
+
+/** 헤더 아래 전광판: 거래가 있는 아이템 중 24시간 변동이 큰 순서 */
+function renderTicker() {
+  const host = $('#ticker');
+  const movers = st.items
+    .filter((i) => i.chg24 != null && Math.abs(i.chg24) >= 0.005 && i.mkt != null && isLiquid(i) && !i.tags.includes('gear'))
+    .sort((a, b) => Math.abs(b.chg24) - Math.abs(a.chg24))
+    .slice(0, 16);
+  host.hidden = movers.length < 4;
+  if (host.hidden) return;
+  const entry = (i, copy) =>
+    h('button', { class: 'tick', type: 'button', tabindex: copy ? -1 : null, onclick: () => openDetail(i) },
+      h('span', { class: `tick-name q${i.q}` }, displayName(i)),
+      h('span', { class: 'tick-price' }, moneyText(i.mkt)),
+      pct(i.chg24));
+  const group = (copy) => h('div', { class: 'ticker-group', 'aria-hidden': copy ? 'true' : null }, movers.map((i) => entry(i, copy)));
+  const track = h('div', { class: 'ticker-track', style: `--dur:${movers.length * 4.5}s` }, group(false), group(true));
+  host.replaceChildren(
+    h('div', { class: 'ticker-label' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), '24시간 변동'),
+    h('div', { class: 'ticker-viewport' }, track)
+  );
 }
 
 function renderChips() {
@@ -327,23 +374,25 @@ function renderTiles() {
   const riser = sortList(list.filter((i) => isLiquid(i) && VIEWS.rising.filter(i)), ['_rise', -1])[0];
   const deal = sortList(list.filter((i) => isLiquid(i) && i.deal != null && i.deal <= -0.2), ['deal', 1])[0];
 
-  const itemTile = (label, i, delta) =>
-    h('div', { class: 'tile' },
-      h('div', { class: 'label' }, label),
+  const label = (kind, text) => h('div', { class: 'label' }, icon(kind), text);
+  const itemTile = (kind, text, i, delta) =>
+    h('div', { class: `tile tile-${kind}` },
+      label(kind, text),
       i
         ? h('button', { class: 'linklike', type: 'button', onclick: () => openDetail(i) },
-            h('div', { class: `value item q${i.q}` }, displayName(i)))
+            iconImg(i, `icon qb${i.q}`),
+            h('span', { class: `value item q${i.q}` }, displayName(i)))
         : h('div', { class: 'value item muted' }, '아직 없음'),
       h('div', { class: 'delta' }, i ? delta(i) : '데이터가 더 쌓이면 표시됩니다'));
 
   $('#tiles').replaceChildren(
-    h('div', { class: 'tile' },
-      h('div', { class: 'label' }, '24시간 추정 거래액'),
+    h('div', { class: 'tile hero' },
+      label('scroll', '24시간 추정 거래액'),
       h('div', { class: 'value' }, hasSales() ? moneyText(totalG) : '집계 중'),
       h('div', { class: 'delta' }, `아이템 ${fmtNum(list.length)}종 · 매물 ${fmtNum(list.reduce((t, i) => t + i.qty, 0))}개`)),
-    itemTile('가장 많이 팔리는 아이템', top, (i) => h('span', {}, `24시간 ${fmtNum(i.sold24)}개 · `, moneyText(i.soldG24))),
-    itemTile('가장 꾸준히 오르는 아이템', riser, (i) => h('span', {}, pct(i.trend, '/일'), ` · 7일 `, pct(i.chg7))),
-    itemTile('가장 싸게 나온 매물', deal, (i) => h('span', {}, '기준가 대비 ', pct(i.deal), ` · 최저가 ${moneyText(i.min)}`))
+    itemTile('hot', '가장 많이 팔리는 아이템', top, (i) => h('span', {}, `24시간 ${fmtNum(i.sold24)}개 · `, moneyText(i.soldG24))),
+    itemTile('rising', '가장 꾸준히 오르는 아이템', riser, (i) => h('span', {}, pct(i.trend, '/일'), ` · 7일 `, pct(i.chg7))),
+    itemTile('deals', '가장 싸게 나온 매물', deal, (i) => h('span', {}, '기준가 대비 ', pct(i.deal), ` · 최저가 ${moneyText(i.min)}`))
   );
 }
 
@@ -355,6 +404,7 @@ function renderTabs() {
         class: 'tab', role: 'tab', type: 'button', 'aria-selected': String(st.tab === key),
         onclick: () => { st.tab = key; st.sort = null; st.limit = PAGE; render(); },
       },
+      icon(key),
       v.label,
       v.filter ? h('span', { class: 'count' }, fmtNum(base.filter(v.filter).length)) : null)
     )
@@ -488,7 +538,7 @@ async function openDetail(i) {
 
   dlg.replaceChildren(
     h('div', { class: 'detail-head' },
-      iconImg(i, 'icon lg'),
+      iconImg(i, `icon lg qb${i.q}`),
       h('div', {},
         h('h2', { id: 'detail-title', class: `q${i.q}` }, displayName(i)),
         h('div', { class: 'tagline' },
@@ -506,7 +556,9 @@ async function openDetail(i) {
         tile('7일 변화', pct(i.chg7), h('span', {}, '추세 ', pct(i.trend, '/일'))),
         tile('하루 판매(추정)', `${fmtNum(i.soldDay, 1)}개`, `24시간 ${fmtNum(i.sold24)}개`),
         tile('매물', `${fmtNum(i.qty)}개`, `${fmtNum(i.n)}건 등록`)),
-      h('div', { class: 'tip' }, ...adviceFor(i).map((t) => h('div', {}, t))),
+      h('div', { class: 'tip' },
+        h('div', { class: 'tip-title' }, icon('scroll'), '거래 조언'),
+        h('ul', {}, ...adviceFor(i).map((t) => h('li', {}, t)))),
       h('div', { class: 'chart-toolbar' }, rangeSeg, tableBtn),
       chartHost,
       tableHost)
@@ -617,13 +669,13 @@ function renderCraft() {
 
   const table = h('div', { class: 'table-wrap' },
     h('table', { class: 'grid' },
-      h('thead', {}, h('tr', {}, ...['레시피', '재료 (개당 시세)', '재료비', '판매 수령액', '이익', '이익률', '제작품 하루 판매', ''].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', {}, h('tr', {}, ...['레시피', '재료 (개당 시세)', '재료비', '판매 수령액', '이익', '이익률', '제작품 하루 판매', ''].map((t, k) => h('th', { scope: 'col', class: k === 1 ? 'left' : null }, t)))),
       h('tbody', {},
         rows.map(({ r, e }) =>
           h('tr', { tabindex: e.product ? 0 : null, onclick: () => e.product && openDetail(e.product) },
             h('td', {},
               h('div', { class: 'item-cell' },
-                iconImg(e.product),
+                iconImg(e.product, `icon qb${e.product?.q ?? 1}`),
                 h('div', {},
                   h('span', { class: `item-name q${e.product?.q ?? 1}` }, `${itemLabel(r.product.id, r.product.name)}${r.product.qty > 1 ? ` ×${r.product.qty}` : ''}`),
                   h('span', { class: 'item-meta' }, [st.meta.tags[r.profession], r.note, r.custom ? '내 레시피' : null].filter(Boolean).join(' · ') || ' ')))),
@@ -743,7 +795,9 @@ async function loadHouse(id) {
   renderHouseSelect();
   renderFreshness();
   renderBanner();
+  renderTicker();
   render();
+  document.body.classList.add('ready');
 }
 
 function showSetup(err) {
@@ -758,6 +812,7 @@ function showSetup(err) {
         h('li', {}, 'Actions 탭에서 "경매장 수집" 워크플로를 한 번 수동 실행(Run workflow)합니다.')),
       h('p', { class: 'muted' }, `(${err.message})`))
   );
+  document.body.classList.add('ready');
 }
 
 async function init() {
