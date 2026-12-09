@@ -192,7 +192,7 @@ class MockClient {
         auctions: [
           { id: 111, name: '얼라이언스 경매장' },
           { id: 114, name: '호드 경매장' },
-          { id: 117, name: '블랙워터 경매장' },
+          { id: 117, name: '검은바다 경매장' },
           { id: 112, name: '얼라이언스 경매장' },
         ],
       });
@@ -237,7 +237,7 @@ export async function runMock({ cfg, dataDir, hours, collect }) {
     [114, new Market(114, 1.06, rand, start, end)],
     [117, new Market(117, 1.2, rand, start, end)],
   ]);
-  // 블랙워터(중립)는 매물이 적음
+  // 검은바다(중립)는 매물이 적음
   const neutral = markets.get(117);
   const neutralStep = neutral.step.bind(neutral);
   neutral.step = (t) => {

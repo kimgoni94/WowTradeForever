@@ -100,7 +100,7 @@ const st = {
   items: [],
   byId: new Map(),
   tab: 'hot',
-  tag: 'all',
+  tag: 'prof', // prof = 장비를 뺀 전문기술 아이템 전체
   q: '',
   liquid: localStorage.getItem(LS.liquid) !== '0',
   sort: null,
@@ -112,9 +112,20 @@ const st = {
 };
 
 const displayName = (i) => i?.name ?? `아이템 #${i?.id}`;
-const isLiquid = (i) => i.soldDay >= 1 || i.sold24 >= 1 || st.favs.has(i.id);
-const resaleProfit = (i) => (i.min != null && i.ref != null ? i.ref * (1 - st.house.cut) - i.min : null);
-const vendorSnipe = (i) => i.min != null && i.sell > 0 && i.min < i.sell;
+// 수집 첫날은 판매 기록이 부족하므로 "등록 건수 3건 이상"도 거래가 있는 것으로 봄
+const youngHouse = () => st.summary.snapshotAt - st.summary.trackingSince < 24 * HOUR;
+const hasSales = () => st.items.some((i) => i.sold24 > 0);
+const isLiquid = (i) => i.soldDay >= 1 || i.sold24 >= 1 || st.favs.has(i.id) || (youngHouse() && i.n >= 3);
+const listingValue = (i) => (i.mkt ?? i.min ?? 0) * i.qty;
+// 상점에 바로 팔아도 15% 이상, 10실버 이상 남는 매물만 "상점가↓"로 표시
+const vendorSnipe = (i) => i.min != null && i.sell > 0 && i.min <= i.sell * 0.85 && i.sell - i.min >= 1000;
+/** 개당 차익: 기준가에 되팔 때(수수료 차감)와 상점에 팔 때 중 큰 값 */
+const resaleProfit = (i) => {
+  const viaAH = i.min != null && i.ref != null ? i.ref * (1 - st.house.cut) - i.min : null;
+  const viaVendor = vendorSnipe(i) ? i.sell - i.min : null;
+  if (viaAH == null) return viaVendor;
+  return viaVendor == null ? viaAH : Math.max(viaAH, viaVendor);
+};
 
 // ───────────────────────── 보기(탭) 정의 ─────────────────────────
 
@@ -136,7 +147,7 @@ const COLS = {
   qchg24: { label: '매물 변화', key: 'qchg24', title: '24시간 전 대비 등록 수량 변화 (줄면 물량이 빠지는 중)', render: (i) => (i.qchg24 == null ? '—' : `${i.qchg24 > 0 ? '+' : ''}${(i.qchg24 * 100).toFixed(0)}%`), cls: 'hide-sm' },
   ref: { label: '기준가', key: 'ref', title: '최근 7일 시세 중앙값', render: (i) => money(i.ref) },
   deal: { label: '기준가 대비', key: 'deal', render: (i) => h('span', {}, pct(i.deal), vendorSnipe(i) ? h('span', { class: 'badge warn' }, '상점가↓') : null) },
-  profit: { label: '되팔기 차익/개', key: '_profit', title: '기준가에 다시 팔 때 개당 차익 (경매장 수수료 차감)', get: resaleProfit, render: (i) => money(resaleProfit(i)) },
+  profit: { label: '되팔기 차익/개', key: '_profit', title: '기준가에 다시 팔 때(경매장 수수료 차감) 또는 상점에 팔 때의 개당 차익 중 큰 값', render: (i) => money(resaleProfit(i)) },
   spark: { label: '추이', sortable: false, render: (i) => sparkCell(i) },
 };
 
@@ -200,17 +211,21 @@ function sortList(list, [key, dir]) {
   return [...list].sort((a, b) => {
     const va = sortValue(a, key);
     const vb = sortValue(b, key);
-    if (va == null && vb == null) return 0;
-    if (va == null) return 1;
-    if (vb == null) return -1;
-    if (typeof va === 'string') return va.localeCompare(vb, 'ko') * dir;
-    return (va - vb) * dir;
+    let c;
+    if (va == null && vb == null) c = 0;
+    else if (va == null) return 1;
+    else if (vb == null) return -1;
+    else if (typeof va === 'string') c = va.localeCompare(vb, 'ko') * dir;
+    else c = (va - vb) * dir;
+    // 값이 같으면(예: 판매 기록이 아직 없을 때) 매물 총액이 큰 순
+    return c || listingValue(b) - listingValue(a);
   });
 }
 
 function baseItems({ ignoreLiquid = false } = {}) {
   let list = st.items;
   if (st.tag === 'fav') list = list.filter((i) => st.favs.has(i.id));
+  else if (st.tag === 'prof') list = list.filter((i) => !i.tags.includes('gear'));
   else if (st.tag !== 'all') list = list.filter((i) => i.tags.includes(st.tag));
   if (st.q) {
     const q = st.q.trim().toLowerCase();
@@ -298,8 +313,9 @@ function renderChips() {
       onclick: () => { st.tag = key; st.limit = PAGE; render(); },
     }, label);
   $('#chips').replaceChildren(
-    chip('all', '전체'),
+    chip('prof', '전문기술 전체'),
     ...tags.map(([k, label]) => chip(k, label)),
+    chip('all', '모든 아이템'),
     chip('fav', `★ 관심 ${st.favs.size || ''}`.trim())
   );
 }
@@ -323,7 +339,7 @@ function renderTiles() {
   $('#tiles').replaceChildren(
     h('div', { class: 'tile' },
       h('div', { class: 'label' }, '24시간 추정 거래액'),
-      h('div', { class: 'value' }, moneyText(totalG)),
+      h('div', { class: 'value' }, hasSales() ? moneyText(totalG) : '집계 중'),
       h('div', { class: 'delta' }, `아이템 ${fmtNum(list.length)}종 · 매물 ${fmtNum(list.reduce((t, i) => t + i.qty, 0))}개`)),
     itemTile('가장 많이 팔리는 아이템', top, (i) => h('span', {}, `24시간 ${fmtNum(i.sold24)}개 · `, moneyText(i.soldG24))),
     itemTile('가장 꾸준히 오르는 아이템', riser, (i) => h('span', {}, pct(i.trend, '/일'), ` · 7일 `, pct(i.chg7))),
@@ -359,6 +375,7 @@ function renderTable() {
       h('div', { class: 'table-wrap' },
         h('div', { class: 'empty' },
           h('p', {}, '조건에 맞는 아이템이 없습니다.'),
+          !hasSales() ? h('p', {}, '판매량은 두 번째 수집부터 계산됩니다. 1~2시간 뒤에 다시 확인해 주세요.') : null,
           hidden ? h('p', {}, `"거래 적은 아이템 숨기기"를 끄면 ${hidden}개가 더 보입니다.`) : null,
           st.tab !== 'hot' && st.tab !== 'all' ? h('p', { class: 'muted' }, '추세·급등·매수 기회는 시세 기록이 쌓여야 계산됩니다.') : null))
     );
@@ -592,7 +609,7 @@ function renderCraft() {
   const host = $('#view');
   const all = [...st.baseRecipes.map((r) => ({ ...r, custom: false })), ...st.customRecipes.map((r, idx) => ({ ...r, custom: true, idx }))];
   const filtered = all.filter((r) => {
-    if (st.tag === 'all' || st.tag === 'fav') return true;
+    if (st.tag === 'all' || st.tag === 'prof' || st.tag === 'fav') return true;
     return r.profession === st.tag || st.byId.get(r.product.id)?.tags.includes(st.tag);
   });
   const rows = filtered.map((r) => ({ r, e: evalRecipe(r) }));
@@ -704,7 +721,7 @@ function recipeForm() {
 
 function syncHash() {
   const p = new URLSearchParams({ h: st.house.id, t: st.tab });
-  if (st.tag !== 'all') p.set('g', st.tag);
+  if (st.tag !== 'prof') p.set('g', st.tag);
   history.replaceState(null, '', `#${p}`);
 }
 

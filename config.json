@@ -14,17 +14,17 @@
   "_rulesets_설명": "비워두면 /data/wow/ruleset/index 에서 자동으로 찾습니다. 모든 ruleset이 같은 경매장 목록을 돌려주므로 하나만 있어도 충분합니다.",
   "rulesets": [],
 
-  "_houses_설명": "추적할 경매장 ID. 비워두면 매물이 있는 경매장을 전부 추적합니다. 내가 쓰는 경매장만 넣으면 수집이 빨라지고 저장 용량도 줄어듭니다. 예: [111, 114]",
-  "houses": [],
+  "_houses_설명": "추적할 경매장 ID. 지금은 일반(PvE) 얼라이언스(111)만 수집합니다. 비워두면([]) 매물이 있는 경매장을 전부 추적합니다. 여기서 빠진 경매장의 기존 기록은 다음 수집 때 지워집니다.",
+  "houses": [111],
 
   "_houseLabels_설명": "경매장 ID → 모드/진영 이름. 커뮤니티가 확인한 매핑이며 블리자드 공식 문서는 아직 없습니다.",
   "houseLabels": {
     "110": { "mode": "PvP", "faction": "alliance" },
     "113": { "mode": "PvP", "faction": "horde" },
     "116": { "mode": "PvP", "faction": "neutral" },
-    "111": { "mode": "일반", "faction": "alliance" },
-    "114": { "mode": "일반", "faction": "horde" },
-    "117": { "mode": "일반", "faction": "neutral" },
+    "111": { "mode": "일반(PvE)", "faction": "alliance" },
+    "114": { "mode": "일반(PvE)", "faction": "horde" },
+    "117": { "mode": "일반(PvE)", "faction": "neutral" },
     "112": { "mode": "하드코어", "faction": "alliance" },
     "115": { "mode": "하드코어", "faction": "horde" },
     "118": { "mode": "하드코어", "faction": "neutral" },

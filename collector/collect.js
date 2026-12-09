@@ -17,7 +17,7 @@ import * as S from './stats.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const FACTION_KO = { alliance: '얼라이언스', horde: '호드', neutral: '블랙워터(중립)' };
+const FACTION_KO = { alliance: '얼라이언스', horde: '호드', neutral: '검은바다(중립)' };
 
 // ───────────────────────── 파일 유틸 ─────────────────────────
 
@@ -119,6 +119,20 @@ export async function collect({ client, cfg, dataDir, now = Date.now(), log = co
   // 1) 경매장 목록
   const houses = await discoverHouses(client, cfg, ns, log);
 
+  // config.houses에서 뺀 경매장의 기록은 정리 (목록을 직접 지정했을 때만 — API 일시 오류로 지우지 않도록)
+  let pruned = false;
+  if (cfg.houses?.length) {
+    const keep = new Set(cfg.houses.map(String));
+    for (const [id, hm] of Object.entries(meta.houses)) {
+      if (keep.has(id)) continue;
+      if (hm.lastTs) log(`- [${id}] 추적 대상에서 빠져 기록을 정리했습니다`);
+      delete meta.houses[id];
+      fs.rmSync(path.join(pubDir, 'houses', id), { recursive: true, force: true });
+      fs.rmSync(path.join(stateDir, 'prev', `${id}.json.gz`), { force: true });
+      pruned = true;
+    }
+  }
+
   // 2) 스냅샷 받기
   const updates = [];
   for (const h of houses) {
@@ -163,7 +177,7 @@ export async function collect({ client, cfg, dataDir, now = Date.now(), log = co
   retag(items);
 
   // 4) 경매장별 기록/요약
-  let changed = false;
+  let changed = pruned;
   for (const u of updates) {
     if (processHouse(u, { cfg, items, stateDir, pubDir, now, log })) changed = true;
   }
@@ -295,16 +309,29 @@ async function main() {
   });
 
   console.log(`와우 포에버 경매장 수집 시작 (region=${cfg.region}, data=${dataDir})`);
-  const res = await collect({ client, cfg, dataDir });
-  console.log(
-    `완료: 변경=${res.changed ? '있음' : '없음'}, 경매장 ${res.houses}곳, API 요청 ${res.requests}회, ${((Date.now() - started) / 1000).toFixed(1)}초`
-  );
+  const lines = [];
+  const log = (s) => {
+    console.log(s);
+    lines.push(s.trim());
+  };
+  const res = await collect({ client, cfg, dataDir, log });
+  const done = `완료: 변경=${res.changed ? '있음' : '없음'}, 경매장 ${res.houses}곳, API 요청 ${res.requests}회, ${((Date.now() - started) / 1000).toFixed(1)}초`;
+  console.log(done);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed=${res.changed}\n`);
+  // 실행 요약(Annotations)에 결과 표시 — 로그인 없이도 보임
+  if (process.env.GITHUB_ACTIONS) {
+    console.log(`::notice title=경매장 수집 결과::${[...lines.slice(0, 25), done].join('%0A')}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch((err) => {
     console.error(`오류: ${err.message}`);
+    // GitHub Actions 실행 요약(Annotations)에 오류를 표시 — 로그인 없이도 보임
+    if (process.env.GITHUB_ACTIONS) {
+      const msg = String(err.message).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+      console.log(`::error title=경매장 수집 실패::${msg}`);
+    }
     process.exit(1);
   });
 }
