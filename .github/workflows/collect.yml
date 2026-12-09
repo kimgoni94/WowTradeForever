@@ -1,0 +1,92 @@
+name: 경매장 수집
+
+# 30분마다 실행합니다. 블리자드 데이터는 약 1시간마다 바뀌고, 바뀌지 않았으면 수집기가 금방 끝납니다.
+# (GitHub 예약 실행은 몇 분~수십 분 늦어질 수 있어 30분 간격으로 여유를 둡니다.)
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'collector/**'
+      - 'config.json'
+      - '.github/workflows/collect.yml'
+
+permissions:
+  contents: write # data 브랜치에 기록 저장
+  pages: write # GitHub Pages 배포
+  id-token: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 이전 기록(data 브랜치) 가져오기
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch data "$REMOTE" data
+          else
+            echo "data 브랜치가 없어 새로 시작합니다."
+            mkdir data
+            git -C data init --quiet -b data
+            git -C data remote add origin "$REMOTE"
+          fi
+
+      - name: 경매장 데이터 수집
+        id: collect
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: node collector/collect.js --data data
+
+      # 기록은 커밋 하나만 유지(강제 푸시)해서 저장소 용량이 계속 늘지 않게 합니다.
+      - name: 기록 저장 (data 브랜치)
+        if: steps.collect.outputs.changed == 'true'
+        run: |
+          cd data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          COMMIT=$(git commit-tree "$(git write-tree)" -m "경매장 데이터 $(date -u +%Y-%m-%dT%H:%MZ)")
+          git push --quiet --force origin "$COMMIT:refs/heads/data"
+
+      - name: 사이트 파일 준비
+        if: steps.collect.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          if [ -d data/public ]; then
+            mkdir -p _site/data
+            cp -r data/public/. _site/data/
+          fi
+          touch _site/.nojekyll
+
+      - name: Pages 업로드
+        if: steps.collect.outputs.changed == 'true' || github.event_name != 'schedule'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Pages 배포
+        id: deploy
+        if: steps.collect.outputs.changed == 'true' || github.event_name != 'schedule'
+        uses: actions/deploy-pages@v4

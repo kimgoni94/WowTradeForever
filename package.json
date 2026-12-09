@@ -1,0 +1,16 @@
+{
+  "name": "wow-forever-ah-trends",
+  "version": "1.0.0",
+  "private": true,
+  "description": "와우 포에버 경매장 전문기술 아이템 시세/트렌드 대시보드",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "collect": "node collector/collect.js",
+    "sample": "node collector/collect.js --mock --hours 240",
+    "serve": "node scripts/serve.js",
+    "dev": "node collector/collect.js --mock --hours 240 && node scripts/serve.js --sample"
+  }
+}

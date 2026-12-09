@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>와우 포에버 경매장 트렌드</title>
+  <meta name="description" content="와우 포에버 경매장의 전문기술 아이템 시세, 인기 판매, 상승 추세, 싸게 나온 매물을 한눈에." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23f0b232'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23996a0c' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="coin" aria-hidden="true"></span>
+      <div>
+        <h1>와우 포에버 경매장 트렌드</h1>
+        <p class="sub">전문기술 아이템 · 무엇이 팔리고, 무엇이 오르고 있나</p>
+      </div>
+    </div>
+    <div class="house-picker">
+      <label for="house">경매장</label>
+      <select id="house"></select>
+      <span id="freshness" class="freshness"></span>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main>
+    <section class="filters" aria-label="필터">
+      <div id="chips" class="chips" role="group" aria-label="전문기술"></div>
+      <div class="filter-right">
+        <input id="search" type="search" placeholder="아이템 검색" autocomplete="off" />
+        <label class="toggle"><input id="liquid" type="checkbox" checked /> 거래 적은 아이템 숨기기</label>
+      </div>
+    </section>
+
+    <section id="tiles" class="tiles" aria-label="요약"></section>
+
+    <nav id="tabs" class="tabs" role="tablist" aria-label="보기"></nav>
+
+    <p id="view-desc" class="view-desc"></p>
+    <section id="view" class="view"></section>
+  </main>
+
+  <footer class="footer">
+    <p>
+      데이터: Blizzard Battle.net API (와우 포에버 경매장 스냅샷, 약 1시간마다 갱신). 판매량은 사라진 경매로 추정한 값이라
+      판매자가 취소한 경매도 포함될 수 있습니다. 시세 = 가장 싼 15% 물량의 평균가.
+    </p>
+    <p>World of Warcraft 및 Blizzard는 Blizzard Entertainment의 상표입니다. 이 사이트는 Blizzard와 관련이 없는 팬 사이트입니다.</p>
+  </footer>
+
+  <dialog id="detail" class="detail" aria-labelledby="detail-title"></dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

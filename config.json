@@ -1,0 +1,54 @@
+{
+  "_설명": "수집 설정. README의 '설정' 항목을 참고하세요.",
+
+  "region": "kr",
+  "locale": "ko_KR",
+
+  "dynamicNamespace": "dynamic-forever-{region}",
+  "staticNamespaces": [
+    "static-forever-{region}",
+    "static-classic1x-{region}",
+    "static-{region}"
+  ],
+
+  "_rulesets_설명": "비워두면 /data/wow/ruleset/index 에서 자동으로 찾습니다. 모든 ruleset이 같은 경매장 목록을 돌려주므로 하나만 있어도 충분합니다.",
+  "rulesets": [],
+
+  "_houses_설명": "추적할 경매장 ID. 비워두면 매물이 있는 경매장을 전부 추적합니다. 내가 쓰는 경매장만 넣으면 수집이 빨라지고 저장 용량도 줄어듭니다. 예: [111, 114]",
+  "houses": [],
+
+  "_houseLabels_설명": "경매장 ID → 모드/진영 이름. 커뮤니티가 확인한 매핑이며 블리자드 공식 문서는 아직 없습니다.",
+  "houseLabels": {
+    "110": { "mode": "PvP", "faction": "alliance" },
+    "113": { "mode": "PvP", "faction": "horde" },
+    "116": { "mode": "PvP", "faction": "neutral" },
+    "111": { "mode": "일반", "faction": "alliance" },
+    "114": { "mode": "일반", "faction": "horde" },
+    "117": { "mode": "일반", "faction": "neutral" },
+    "112": { "mode": "하드코어", "faction": "alliance" },
+    "115": { "mode": "하드코어", "faction": "horde" },
+    "118": { "mode": "하드코어", "faction": "neutral" },
+    "119": { "mode": "RP", "faction": "alliance" },
+    "120": { "mode": "RP", "faction": "horde" },
+    "121": { "mode": "RP", "faction": "neutral" },
+    "123": { "mode": "RP-PvP", "faction": "alliance" },
+    "124": { "mode": "RP-PvP", "faction": "horde" },
+    "125": { "mode": "RP-PvP", "faction": "neutral" }
+  },
+
+  "_buyoutIsTotal_설명": "일반 경매의 buyout이 묶음 전체 가격이면 true(개당 가격 = buyout / 수량). 커뮤니티 조사로는 전체 가격일 가능성이 높습니다.",
+  "buyoutIsTotal": true,
+
+  "retention": {
+    "hourlyHours": 72,
+    "dailyDays": 60,
+    "dropItemAfterDays": 21
+  },
+
+  "historyShards": 32,
+  "maxSnapshotGapHours": 3,
+  "itemRetryMissingAfterHours": 72,
+  "concurrency": 8,
+
+  "itemLinkTemplate": "https://www.wowhead.com/classic/ko/item={id}"
+}

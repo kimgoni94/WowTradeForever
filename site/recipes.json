@@ -1,0 +1,71 @@
+{
+  "_설명": "제작 계산기 기본 레시피. 아이템 ID와 재료 수량은 클래식 기준이라 와우 포에버에서는 다를 수 있습니다. 사이트에서 직접 레시피를 추가할 수도 있습니다.",
+  "recipes": [
+    {
+      "name": "룬매듭 옷감 두루마리",
+      "profession": "tailoring",
+      "product": { "id": 14048, "qty": 1, "name": "룬매듭 옷감 두루마리" },
+      "reagents": [{ "id": 14047, "qty": 5, "name": "룬매듭 옷감" }]
+    },
+    {
+      "name": "마법 옷감 두루마리",
+      "profession": "tailoring",
+      "product": { "id": 4339, "qty": 1, "name": "마법 옷감 두루마리" },
+      "reagents": [{ "id": 4338, "qty": 5, "name": "마법 옷감" }]
+    },
+    {
+      "name": "토륨 주괴 (제련)",
+      "profession": "mining",
+      "product": { "id": 12359, "qty": 1, "name": "토륨 주괴" },
+      "reagents": [{ "id": 10620, "qty": 1, "name": "토륨 광석" }]
+    },
+    {
+      "name": "미스릴 주괴 (제련)",
+      "profession": "mining",
+      "product": { "id": 3860, "qty": 1, "name": "미스릴 주괴" },
+      "reagents": [{ "id": 3858, "qty": 1, "name": "미스릴 광석" }]
+    },
+    {
+      "name": "아케이나이트 주괴 (변환)",
+      "profession": "alchemy",
+      "product": { "id": 12360, "qty": 1, "name": "아케이나이트 주괴" },
+      "reagents": [
+        { "id": 12359, "qty": 1, "name": "토륨 주괴" },
+        { "id": 12363, "qty": 1, "name": "비전 수정" }
+      ]
+    },
+    {
+      "name": "최상급 치유 물약",
+      "profession": "alchemy",
+      "product": { "id": 13446, "qty": 1, "name": "최상급 치유 물약" },
+      "reagents": [
+        { "id": 13464, "qty": 2, "name": "황금 산삼" },
+        { "id": 13465, "qty": 1, "name": "은초롱이" }
+      ],
+      "extra": 0,
+      "note": "수정 약병(상점 구매) 비용 별도"
+    },
+    {
+      "name": "최상급 마나 물약",
+      "profession": "alchemy",
+      "product": { "id": 13444, "qty": 1, "name": "최상급 마나 물약" },
+      "reagents": [
+        { "id": 13463, "qty": 3, "name": "꿈풀" },
+        { "id": 13467, "qty": 2, "name": "얼음송이" }
+      ],
+      "extra": 0,
+      "note": "수정 약병(상점 구매) 비용 별도"
+    },
+    {
+      "name": "몽구스의 영약",
+      "profession": "alchemy",
+      "product": { "id": 13452, "qty": 1, "name": "몽구스의 영약" },
+      "reagents": [
+        { "id": 13465, "qty": 2, "name": "은초롱이" },
+        { "id": 13466, "qty": 2, "name": "역병꽃" }
+      ],
+      "extra": 0,
+      "note": "수정 약병(상점 구매) 비용 별도"
+    }
+  ]
+}
