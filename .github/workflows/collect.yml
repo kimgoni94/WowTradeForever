@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 30
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
 
@@ -69,8 +69,33 @@ jobs:
           COMMIT=$(git commit-tree "$(git write-tree)" -m "경매장 데이터 $(date -u +%Y-%m-%dT%H:%MZ)")
           git push --quiet --force origin "$COMMIT:refs/heads/data"
 
+      # 배포 조건: 새 데이터가 있거나, 직접/푸시 실행이거나, 사이트가 저장된 기록보다 뒤처져 있을 때.
+      # 마지막 조건은 직전 배포가 실패했을 때 다음 예약 실행이 사이트를 바로잡게 합니다.
+      - name: 배포 필요 여부 확인
+        id: need
+        env:
+          CHANGED: ${{ steps.collect.outputs.changed }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$CHANGED" = "true" ] || [ "$EVENT" != "schedule" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          URL="https://${OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/houses.json?t=$(date +%s)"
+          STALE=$(node -e '
+            const fs = require("fs");
+            const latest = (j) => Math.max(0, ...(j.houses || []).map((h) => h.lastTs || 0));
+            const saved = latest(JSON.parse(fs.readFileSync("data/public/houses.json", "utf8")));
+            fetch(process.argv[1]).then((r) => r.json()).then(latest).catch(() => 0).then((live) => {
+              console.error("사이트 스냅샷", new Date(live).toISOString(), "/ 저장된 스냅샷", new Date(saved).toISOString());
+              console.log(live < saved);
+            });
+          ' "$URL")
+          echo "deploy=$STALE" >> "$GITHUB_OUTPUT"
+
       - name: 사이트 파일 준비
-        if: steps.collect.outputs.changed == 'true' || github.event_name != 'schedule'
+        if: steps.need.outputs.deploy == 'true'
         run: |
           mkdir -p _site
           cp -r site/. _site/
@@ -81,12 +106,23 @@ jobs:
           touch _site/.nojekyll
 
       - name: Pages 업로드
-        if: steps.collect.outputs.changed == 'true' || github.event_name != 'schedule'
+        if: steps.need.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
+      # 업로드 직후 배포가 파일을 못 찾는 일이 가끔 있어(GitHub 쪽 지연), 실패하면 잠시 뒤 한 번 더 시도
       - name: Pages 배포
         id: deploy
-        if: steps.collect.outputs.changed == 'true' || github.event_name != 'schedule'
+        if: steps.need.outputs.deploy == 'true'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Pages 배포 재시도 전 대기
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+
+      - name: Pages 배포 (재시도)
+        id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
