@@ -1,11 +1,18 @@
 name: 경매장 수집
 
-# 15분마다 실행합니다. 블리자드 데이터는 약 1시간마다(매시 40분대) 바뀌고, 바뀌지 않았으면 수집기가 20초 안에 끝납니다.
-# GitHub 예약 실행은 늦어지거나 빠지는 일이 잦아서 자주 시도합니다. 정각은 GitHub이 붐벼 피합니다.
+# 15분마다 실행합니다. 블리자드 데이터는 약 1시간마다 바뀌고, 바뀌지 않았으면 수집기가 20초 안에 끝납니다.
+# 실제 주기 실행은 외부 예약 서비스(cron-job.org)가 GitHub API로 workflow_dispatch(auto=true)를 보내서 합니다.
+# 이 저장소에서는 GitHub 자체 예약(schedule)이 시작되지 않아서입니다. schedule은 혹시 살아나면 쓰이도록 남겨 둡니다.
+# 자세한 설정은 README의 '자동 실행 설정(cron-job.org)'을 보세요.
 on:
   schedule:
     - cron: '5,20,35,50 * * * *'
   workflow_dispatch:
+    inputs:
+      auto:
+        description: '자동 실행 (새 데이터가 없으면 사이트 배포 생략). 직접 실행할 때는 체크하지 마세요.'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -70,14 +77,17 @@ jobs:
           git push --quiet --force origin "$COMMIT:refs/heads/data"
 
       # 배포 조건: 새 데이터가 있거나, 직접/푸시 실행이거나, 사이트가 저장된 기록보다 뒤처져 있을 때.
-      # 마지막 조건은 직전 배포가 실패했을 때 다음 예약 실행이 사이트를 바로잡게 합니다.
+      # 자동 실행(schedule 또는 auto=true)은 새 데이터가 없으면 배포하지 않고,
+      # 직전 배포가 실패해 사이트가 뒤처져 있을 때만 다시 배포해 바로잡습니다.
       - name: 배포 필요 여부 확인
         id: need
         env:
           CHANGED: ${{ steps.collect.outputs.changed }}
           EVENT: ${{ github.event_name }}
+          AUTO: ${{ inputs.auto }}
         run: |
-          if [ "$CHANGED" = "true" ] || [ "$EVENT" != "schedule" ]; then
+          if [ "$EVENT" = "schedule" ] || [ "$AUTO" = "true" ]; then AUTOMATIC=true; else AUTOMATIC=false; fi
+          if [ "$CHANGED" = "true" ] || [ "$AUTOMATIC" = "false" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi

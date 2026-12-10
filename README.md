@@ -16,7 +16,7 @@
 
 ---
 
-## 서버가 필요한가요? → 아니요, GitHub만으로 무료로 돌아갑니다
+## 서버가 필요한가요? → 아니요, GitHub와 무료 예약 서비스만으로 돌아갑니다
 
 ```
  ┌───────────────── GitHub (무료) ─────────────────┐
@@ -31,14 +31,14 @@
  └──────────────────────────────────────────────────┘
 ```
 
-- 24시간 켜두는 서버가 없습니다. GitHub Actions가 정해진 시간마다 수집기를 실행하고, 결과를 GitHub Pages(정적 사이트)에 올립니다.
+- 24시간 켜두는 서버가 없습니다. 무료 예약 서비스(cron-job.org)가 15분마다 GitHub Actions를 실행시키고, Actions가 수집기를 돌려 결과를 GitHub Pages(정적 사이트)에 올립니다. 내 PC는 꺼져 있어도 됩니다.
 - **공개(Public) 저장소**로 만드세요. 공개 저장소는 Actions 실행 시간과 Pages가 무료입니다.
   (비공개 저장소는 Actions가 월 2,000분까지 무료라 15분마다 돌리면 한도를 넘고, 무료 요금제에서는 Pages를 쓸 수 없습니다.)
 - API 키는 저장소의 **Secrets**에 넣으므로 공개 저장소여도 노출되지 않습니다.
 
 ---
 
-## 설치 (처음 한 번, 약 10분)
+## 설치 (처음 한 번, 약 15분)
 
 ### 1. 블리자드 API 키 발급
 
@@ -79,14 +79,54 @@ git push -u origin main
 
 저장소 → **Actions → 경매장 수집 → Run workflow**.
 초록색 체크가 뜨면 `https://<아이디>.github.io/<저장소>/` 에서 사이트를 볼 수 있습니다.
-이후에는 15분마다 자동으로 갱신됩니다.
+6단계까지 마치면 15분마다 자동으로 갱신됩니다.
 
 - **첫 실행은 15분 정도 걸립니다.** 경매장에 올라온 아이템 수천 개의 이름·아이콘을 처음 한 번 조회하기 때문입니다. 다음 실행부터는 1~2분이면 끝납니다.
 - 실행 결과(경매장별 매물 수, 오류 메시지)는 실행 화면 아래 **Annotations**에 요약됩니다.
 
-> **사이트의 스냅샷 시각이 2시간 넘게 그대로라면**, Actions 목록에 `schedule`로 시작된 실행이 있는지 보세요. 없다면 GitHub이 예약 실행을 등록하지 못한 것입니다. **Actions → 경매장 수집 → ··· → Disable workflow** 후 다시 **Enable workflow** 하거나, 워크플로 파일의 `cron` 줄을 고쳐 커밋하면 다시 등록됩니다.
-
 > 2단계에서 push 하는 순간에도 워크플로가 한 번 돌지만, 그때는 Secrets가 없어서 실패합니다. 3·4단계 후 5단계로 다시 실행하면 됩니다.
+
+### 6. 자동 실행 설정 (cron-job.org)
+
+GitHub 자체 예약 실행(`schedule`)은 저장소에 따라 아예 시작되지 않는 경우가 있습니다(이 저장소가 그랬습니다).
+그래서 무료 외부 예약 서비스 **cron-job.org**가 15분마다 GitHub에 "워크플로 실행" 요청을 보내게 합니다.
+
+**① GitHub 토큰 발급** (이 저장소의 Actions 실행 권한만 가진 토큰)
+
+1. GitHub 오른쪽 위 프로필 사진 → **Settings** → 왼쪽 맨 아래 **Developer settings**
+2. **Personal access tokens → Fine-grained tokens → Generate new token**
+3. Token name: `cron-job.org 경매장 수집`, Expiration: 원하는 기간 (만료되면 새로 발급해서 ②의 `Authorization` 헤더만 바꾸면 됩니다)
+4. Repository access: **Only select repositories** → 이 저장소 선택
+5. Permissions → Repository permissions → **Actions: Read and write** (나머지는 그대로)
+6. **Generate token** → 표시된 토큰(`github_pat_…`)을 복사합니다. 이 화면을 벗어나면 다시 볼 수 없습니다.
+
+**② cron-job.org 작업 등록**
+
+1. https://cron-job.org 에 가입 → **Dashboard → Cronjobs → Create cronjob**
+2. **COMMON** 탭
+   - Title: `와우 포에버 경매장 수집`
+   - URL: `https://api.github.com/repos/<아이디>/<저장소>/actions/workflows/collect.yml/dispatches`
+   - Execution schedule: **Every 15 minutes**
+3. **ADVANCED** 탭
+   - Request method: **POST**
+   - Headers (4개 추가):
+
+     | Key | Value |
+     |---|---|
+     | `Authorization` | `Bearer <①에서 복사한 토큰>` |
+     | `Accept` | `application/vnd.github+json` |
+     | `X-GitHub-Api-Version` | `2022-11-28` |
+     | `Content-Type` | `application/json` |
+
+   - Request body: `{"ref":"main","inputs":{"auto":"true"}}`
+4. **TEST RUN** → 응답이 `204`면 성공입니다. GitHub **Actions** 목록에 새 실행이 생깁니다.
+5. 저장합니다. 실행 실패 알림을 켜 두면 토큰이 만료됐을 때 메일로 알 수 있습니다.
+
+> `auto`로 시작된 실행은 블리자드 데이터가 바뀌지 않았으면 사이트를 다시 배포하지 않습니다. 직접 **Run workflow** 할 때는 `auto`를 체크하지 않으면 항상 배포합니다.
+
+> **사이트의 스냅샷 시각이 2시간 넘게 그대로라면** cron-job.org 작업 기록(History)의 응답 코드를 보세요.
+> `401`이면 토큰이 만료되거나 삭제된 것이고, `403`·`404`면 토큰 권한(Actions: Read and write)·저장소 선택이나 URL의 아이디/저장소 이름을 확인하세요.
+> `204`인데도 갱신되지 않으면 Actions 실행 화면 아래 **Annotations**에서 오류를 확인하세요.
 
 ---
 
