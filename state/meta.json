@@ -1,0 +1,14 @@
+{
+  "houses": {
+    "111": {
+      "name": "얼라이언스 경매장",
+      "ruleset": 1,
+      "lastModified": "Sat, 26 Dec 2026 20:13:05 GMT",
+      "empty": false,
+      "firstH": 499111,
+      "lastTs": 1798315985000,
+      "auctions": 23705,
+      "items": 3283
+    }
+  }
+}
